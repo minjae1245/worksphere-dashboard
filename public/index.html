@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorkSphere · 업무 관제 대시보드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div class="stage-fit">
+<div class="stage" id="stage">
+
+  <!-- ───────── 헤더 ───────── -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark">◷</span>
+      <span class="brand-name">WorkSphere</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-page">업무 관제 대시보드</span>
+    </div>
+    <div class="topbar-kpis" id="topKpis">
+      <div class="kpi"><span class="kpi-label">오늘 매출</span><b id="kpiRev">—</b></div>
+      <div class="kpi"><span class="kpi-label">순이익</span><b id="kpiProfit" class="pos">—</b></div>
+      <div class="kpi"><span class="kpi-label">진행중 업무</span><b id="kpiOpen">—</b></div>
+      <div class="kpi"><span class="kpi-label">완료 업무</span><b id="kpiDone">—</b></div>
+    </div>
+    <div class="topbar-user">
+      <span class="clock" id="clock"></span>
+      <img id="userAvatar" class="avatar" alt="" />
+      <div class="user-meta">
+        <b id="userName">—</b>
+        <span id="userRole" class="role-badge">—</span>
+      </div>
+      <a href="/auth/logout" class="logout">로그아웃</a>
+    </div>
+  </header>
+
+  <!-- ───────── 카드 그리드 ───────── -->
+  <main class="grid">
+
+    <!-- 1. KPI / 오늘 현황 -->
+    <section class="card c-kpi">
+      <div class="card-head"><h3>📌 오늘의 현황</h3></div>
+      <div class="card-body kpi-stack" id="kpiStack">
+        <div class="kpi-big"><span>총 매출</span><b id="bigRev">—</b></div>
+        <div class="kpi-big"><span>순이익</span><b id="bigProfit" class="pos">—</b></div>
+        <div class="kpi-big"><span>팀원 수</span><b id="bigMembers">—</b></div>
+        <div class="kpi-big"><span>오늘 완료</span><b id="bigDone">—</b></div>
+      </div>
+    </section>
+
+    <!-- 2. 결산 분석 차트 -->
+    <section class="card c-chart">
+      <div class="card-head">
+        <h3>📊 결산 분석</h3>
+        <div class="seg" id="periodSeg">
+          <button data-p="daily" class="active">일간</button>
+          <button data-p="weekly">주간</button>
+          <button data-p="monthly">월간</button>
+          <button data-p="quarterly">분기</button>
+          <button data-p="yearly">연간</button>
+        </div>
+      </div>
+      <div class="card-body"><canvas id="settleChart"></canvas></div>
+    </section>
+
+    <!-- 3. 대한민국 지도 -->
+    <section class="card c-map">
+      <div class="card-head">
+        <h3>🗺️ 대한민국 지역별 현황</h3>
+        <span class="hint">마커 클릭 → 지역 상세</span>
+      </div>
+      <div class="card-body no-pad"><div id="map"></div></div>
+    </section>
+
+    <!-- 4. 업무 분장 -->
+    <section class="card c-tasks">
+      <div class="card-head">
+        <h3>🗂️ 업무 분장</h3>
+        <button id="addTaskBtn" class="mini-btn admin-only">+ 업무 배정</button>
+      </div>
+      <div class="card-body kanban" id="kanban">
+        <div class="kan-col" data-status="todo"><h4>할 일</h4><div class="kan-list" id="col-todo"></div></div>
+        <div class="kan-col" data-status="doing"><h4>진행중</h4><div class="kan-list" id="col-doing"></div></div>
+        <div class="kan-col" data-status="done"><h4>완료</h4><div class="kan-list" id="col-done"></div></div>
+      </div>
+    </section>
+
+    <!-- 5. 팀원 현황 -->
+    <section class="card c-team">
+      <div class="card-head"><h3>👥 팀원 현황</h3></div>
+      <div class="card-body team-list" id="teamList"></div>
+    </section>
+
+    <!-- 6. 포스트잇 -->
+    <section class="card c-postit">
+      <div class="card-head">
+        <h3>🧷 포스트잇</h3>
+        <button id="addPostit" class="mini-btn">+ 메모</button>
+      </div>
+      <div class="card-body postit-board" id="postitBoard"></div>
+    </section>
+
+    <!-- 7. 업무용 채팅 -->
+    <section class="card c-chat">
+      <div class="card-head"><h3>💬 업무 채팅</h3><span class="hint">#general</span></div>
+      <div class="card-body chat-wrap">
+        <div class="chat-log" id="chatLog"></div>
+        <form class="chat-input" id="chatForm">
+          <input id="chatBody" placeholder="메시지를 입력하세요…" autocomplete="off" />
+          <button type="submit">전송</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 8. 일일 결산 메일 발송 (보너스) -->
+    <section class="card c-mail">
+      <div class="card-head"><h3>✉️ 일일 결산 메일</h3><span class="hint admin-only">팀장 전용</span></div>
+      <div class="card-body mail-body">
+        <p class="mail-desc">오늘 결산 리포트를 메일로 발송합니다.<br/>매일 <b>18:00</b> 자동 발송도 예약되어 있습니다.</p>
+        <input id="mailTo" placeholder="받는 사람 이메일 (비우면 기본 수신자)" />
+        <button id="sendMailBtn" class="btn-primary admin-only">지금 발송</button>
+        <p id="mailMsg" class="mail-msg"></p>
+      </div>
+    </section>
+
+    <!-- 9. 공지 / 일정 -->
+    <section class="card c-notice">
+      <div class="card-head"><h3>📣 공지 · 일정</h3></div>
+      <div class="card-body notice-body">
+        <ul class="notice-list">
+          <li><span class="dot d-red"></span>금요일 17:00 — 주간 전체 회의</li>
+          <li><span class="dot d-amber"></span>매월 말일 — 월간 결산 마감</li>
+          <li><span class="dot d-mint"></span>분기 종료 시 — 분기 실적 보고</li>
+          <li><span class="dot d-blue"></span>연말 — 연간 결산 및 평가</li>
+        </ul>
+        <div class="status-pills" id="statusPills"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+</div>
+
+  <!-- 업무 배정 모달 -->
+  <div class="modal" id="taskModal">
+    <div class="modal-box">
+      <h3>업무 배정</h3>
+      <input id="tTitle" placeholder="업무 제목" />
+      <textarea id="tDetail" placeholder="상세 내용"></textarea>
+      <select id="tAssignee"></select>
+      <div class="modal-row">
+        <select id="tPriority">
+          <option value="high">높음</option>
+          <option value="normal" selected>보통</option>
+          <option value="low">낮음</option>
+        </select>
+        <select id="tRegion">
+          <option>서울</option><option>부산</option><option>대구</option><option>인천</option>
+          <option>광주</option><option>대전</option><option>울산</option><option>경기</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button id="tCancel" class="btn-ghost">취소</button>
+        <button id="tSave" class="btn-primary">배정</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
